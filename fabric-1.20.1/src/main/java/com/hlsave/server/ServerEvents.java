@@ -30,6 +30,7 @@ public final class ServerEvents {
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(
                 (player, origin, destination) -> onDimensionChange(player));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, running) -> onLogout(handler.player));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, running) -> queueInitialAutosave(handler.player));
     }
 
     private static void onServerStarted(MinecraftServer running) {
@@ -87,6 +88,13 @@ public final class ServerEvents {
             if (player != null && !HLSaveService.isLoading(player)) {
                 PENDING_AUTOSAVE.add(player.getUUID());
             }
+        }
+    }
+
+    /** Queues one autosave on first join, so a new world has a save to go back to. */
+    private static void queueInitialAutosave(ServerPlayer player) {
+        if (player != null && HLSaveService.needsInitialAutosave(player)) {
+            PENDING_AUTOSAVE.add(player.getUUID());
         }
     }
 

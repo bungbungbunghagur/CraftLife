@@ -144,6 +144,11 @@ public final class HLSaveService {
         return load(player, ID_QUICK, "Quick save");
     }
 
+    /** True when this player has no autosave yet, so a new world gets one on first join. */
+    public static boolean needsInitialAutosave(ServerPlayer player) {
+        return index(player).byId(ID_AUTO) == null;
+    }
+
     public static void autosave(ServerPlayer player) {
         if (isLoading(player)) {
             return;
