@@ -114,7 +114,6 @@ public final class ServerEvents {
         }
     }
 
-    @SubscribeEvent
     /** Queues one autosave on first join, so a new world has a save to go back to. */
     private static void queueInitialAutosave(ServerPlayer player) {
         if (player != null && HLSaveService.needsInitialAutosave(player)) {
@@ -129,6 +128,7 @@ public final class ServerEvents {
         }
     }
 
+    @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             UUID id = player.getUUID();
