@@ -58,8 +58,10 @@ public final class HL1Movement {
     private static final double DUCKING_MULTIPLIER = 0.333D;
     private static final double JUMP_IMPULSE = Math.sqrt(2.0D * 800.0D * 45.0D) * UNIT;
     private static final double AIR_ACCELERATE_CAP = 95.0D * UNIT;
-    /** Sideways (strafe) key input multiplier. Lower is slower strafing. */
-    private static final double STRAFE_SPEED_MULTIPLIER = 0.7D;
+    /** Sideways (strafe) key input multiplier for walking, water and ladders. */
+    private static final double STRAFE_SPEED_MULTIPLIER = 1.0D;
+    /** Sideways input multiplier for air movement. Keeps the bhop speed gain unchanged. */
+    private static final double AIR_STRAFE_SPEED_MULTIPLIER = 0.7D;
     /** Block step height used by HL1 movement. One full block, so walking up a block needs no jump. */
     private static final double BLOCK_STEP_HEIGHT = 1.0D;
     /** Upward speed while pushing into a wall in water, so the player climbs out of the water. */
@@ -409,6 +411,17 @@ public final class HL1Movement {
         boolean startedAirborne = !s.onGround;
         boolean midGroundFrame = s.midGround;
         s.midGround = false;
+        // Air movement keeps the old side speed, so the bhop speed gain does not change.
+        double airLeft = inLeft * AIR_STRAFE_SPEED_MULTIPLIER;
+        double airMag = Math.sqrt(airLeft * airLeft + inForward * inForward);
+        double airRawSpeed = airMag * CL_FORWARD_SPEED;
+        if (walkKey) {
+            airRawSpeed *= WALK_KEY_MULTIPLIER;
+        }
+        double airInputSpeed = Math.min(airRawSpeed, MAX_SPEED);
+        if (duck) {
+            airInputSpeed *= DUCKING_MULTIPLIER;
+        }
         inLeft *= STRAFE_SPEED_MULTIPLIER;
         double mag = Math.sqrt(inLeft * inLeft + inForward * inForward);
         double rawSpeed = mag * CL_FORWARD_SPEED;
@@ -520,9 +533,9 @@ public final class HL1Movement {
         } else {
             // PM_AirAccelerate, then PM_FlyMove.
             boolean waterClimbOut = false;
-            if (mag > 1.0E-4D && inputSpeed > 0.0D) {
-                double[] dir = horizontalDirection(yaw, inLeft, inForward, mag);
-                airAccelerate(s, dir[0], dir[1], inputSpeed, AIR_ACCELERATE, dt);
+            if (airMag > 1.0E-4D && airInputSpeed > 0.0D) {
+                double[] dir = horizontalDirection(yaw, airLeft, inForward, airMag);
+                airAccelerate(s, dir[0], dir[1], airInputSpeed, AIR_ACCELERATE, dt);
                 // At the water surface, keep rising and step onto the ledge when pushing into a wall.
                 if (water >= 1 && isAgainstWall(player, dir[0], dir[1])) {
                     s.vy = Math.max(s.vy, WATER_CLIMB_SPEED);
@@ -923,9 +936,10 @@ public final class HL1Movement {
         s.pendingFallY = result.dy;
 
         double newVy = result.dy / dt;
-        if (result.dy > dy + 1.0E-7D && s.vy <= 0.0D) {
-            // A step up is support, not upward speed.
-            newVy = 0.0D;
+        if (result.dy > dy + 1.0E-7D) {
+            // A step up is support, not upward speed. Keep only the requested upward speed,
+            // so a step out of water with upward velocity cannot become a launch.
+            newVy = Math.max(0.0D, dy / dt);
         }
         s.vx = clipSmall(finite(result.dx / dt));
         s.vy = clipSmall(finite(newVy));
