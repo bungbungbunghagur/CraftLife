@@ -1,0 +1,12 @@
+{
+  "key.categories.hlsave": "CraftLife",
+  "key.hlsave.quicksave": "Quick Save",
+  "key.hlsave.quickload": "Quick Load",
+  "key.hlsave.menu": "Save / Load Menu",
+  "key.hlsave.interact": "Interact / Use",
+  "key.use": "Place Block / Use Item",
+  "key.sneak": "Crouch / Duck",
+  "key.sprint": "Walk (Slow)",
+  "key.hlsave.flashlight": "Toggle Flashlight",
+  "key.hlsave.open_config": "Open HEV Suit Config"
+}

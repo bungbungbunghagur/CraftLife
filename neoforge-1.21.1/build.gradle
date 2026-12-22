@@ -1,0 +1,69 @@
+import org.gradle.api.attributes.Attribute
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+version = '2.0.0'
+group = 'com.hlsave'
+base {
+    archivesName = 'CraftLife-neoforge-1.21.1'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = '21.1.268'
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArguments.addAll '--nogui'
+        }
+    }
+
+    mods {
+        hlsave {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://maven.shedaniel.me/'
+    }
+    maven {
+        url = 'https://maven.gegy.dev'
+    }
+}
+
+dependencies {
+    implementation 'me.shedaniel.cloth:cloth-config-neoforge:15.0.166'
+    compileOnly('dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:4.8.12+1.21.1') {
+        attributes {
+            attribute(Attribute.of('net.minecraft.mappings', String), 'mojmap')
+        }
+    }
+}
+
+jar {
+    from('libs/lambdynamiclights-runtime-4.8.12+1.21.1-neoforge.jar') {
+        into 'META-INF/jarjar'
+    }
+    manifest {
+        attributes([
+                'Specification-Title'    : 'CraftLife',
+                'Specification-Vendor'   : 'CraftLife',
+                'Specification-Version'  : '1',
+                'Implementation-Title'   : 'CraftLife',
+                'Implementation-Version' : project.version,
+                'Implementation-Vendor'  : 'CraftLife'
+        ])
+    }
+}

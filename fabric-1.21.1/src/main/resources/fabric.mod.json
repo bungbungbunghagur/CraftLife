@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "hlsave",
+  "version": "${version}",
+  "name": "CraftLife",
+  "description": "Half-Life style saves, whole world rollback, advancement restore and Half-Life 1 player movement with GoldSrc ladder climbing.",
+  "authors": [
+    "CraftLife"
+  ],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.hlsave.HLSaveMod"
+    ],
+    "client": [
+      "com.hlsave.client.ClientSetup"
+    ],
+    "modmenu": [
+      "com.hlsave.client.FabricModMenu"
+    ],
+    "lambdynlights:initializer": [
+      "com.hlsave.hev.HevDynamicLights"
+    ]
+  },
+  "mixins": [
+    "hlsave.mixins.json"
+  ],
+  "jars": [
+    {
+      "file": "META-INF/jars/lambdynamiclights-4.4.1+1.21.1.jar"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "cloth-config": ">=15"
+  }
+}

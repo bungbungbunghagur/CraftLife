@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Run directories and logs
+run/
+*.log
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+
+# Desktop / tool state
+.freebuff/
+.cloud-attachments/
+
+# OS files
+.DS_Store
+Thumbs.db

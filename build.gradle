@@ -1,0 +1,131 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+version = '2.0.0'
+group = 'com.hlsave'
+base {
+    archivesName = 'CraftLife-forge-1.20.1'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+
+    runs {
+        client {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'debug'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            mods {
+                hlsave {
+                    source sourceSets.main
+                }
+            }
+        }
+        server {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'debug'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            args '--nogui'
+            mods {
+                hlsave {
+                    source sourceSets.main
+                }
+            }
+        }
+    }
+}
+
+repositories {
+    maven {
+        url = 'https://maven.shedaniel.me/'
+    }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.29'
+    implementation fg.deobf('me.shedaniel.cloth:cloth-config-forge:11.1.136')
+    implementation fg.deobf(files('libs/RyoamicLights-forge-0.2.3+mc1.20.1.jar'))
+    implementation fg.deobf(files('libs/ObsidianUI-forge-0.2.3+mc1.20.1.jar'))
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
+def mixinSrg = layout.buildDirectory.file('mixin/officialToSrg.srg')
+
+tasks.register('convertMixinMappings') {
+    dependsOn 'createMcpToSrg'
+    inputs.file(layout.buildDirectory.file('createMcpToSrg/output.tsrg'))
+    outputs.file(mixinSrg)
+    doLast {
+        def out = new StringBuilder()
+        def owner = null
+        def srgOwner = null
+        layout.buildDirectory.file('createMcpToSrg/output.tsrg').get().asFile.eachLine('UTF-8') { line ->
+            if (line.startsWith('tsrg2') || line.trim().isEmpty()) {
+                return
+            }
+            if (!line.startsWith('\t')) {
+                def parts = line.split(' ')
+                if (parts.length >= 2) {
+                    owner = parts[0]
+                    srgOwner = parts[1]
+                    out.append("CL: ").append(owner).append(' ').append(srgOwner).append('\n')
+                }
+                return
+            }
+            if (line.startsWith('\t\t') || owner == null) {
+                return
+            }
+            def parts = line.substring(1).split(' ')
+            if (parts.length == 2) {
+                out.append("FD: ").append(owner).append('/').append(parts[0]).append(' ')
+                        .append(srgOwner).append('/').append(parts[1]).append('\n')
+            } else if (parts.length >= 3 && parts[1].startsWith('(')) {
+                out.append("MD: ").append(owner).append('/').append(parts[0]).append(' ').append(parts[1])
+                        .append(' ').append(srgOwner).append('/').append(parts[2]).append(' ').append(parts[1]).append('\n')
+            }
+        }
+        def outFile = mixinSrg.get().asFile
+        outFile.parentFile.mkdirs()
+        outFile.setText(out.toString(), 'UTF-8')
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += [
+            '-AdefaultObfuscationEnv=searge',
+            '-AreobfSrgFile=' + mixinSrg.get().asFile.absolutePath,
+            '-AoutRefMapFile=' + file('src/main/resources/hlsave.refmap.json').absolutePath
+    ]
+}
+
+tasks.named('compileJava') {
+    dependsOn 'createMcpToSrg', 'convertMixinMappings'
+}
+
+jar {
+    from('libs/RyoamicLights-forge-0.2.3+mc1.20.1.jar') {
+        into 'META-INF/jarjar'
+    }
+    from('libs/ObsidianUI-forge-0.2.3+mc1.20.1.jar') {
+        into 'META-INF/jarjar'
+    }
+    manifest {
+        attributes([
+                'Specification-Title'     : 'CraftLife',
+                'Specification-Vendor'    : 'CraftLife',
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : 'CraftLife',
+                'Implementation-Version'  : project.version,
+                                'Implementation-Vendor'  : 'CraftLife',
+                'MixinConfigs'           : 'hlsave.mixins.json'
+        ])
+    }
+}

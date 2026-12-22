@@ -1,0 +1,42 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "MIT"
+
+[[mods]]
+modId = "hlsave"
+version = "2.0.0"
+displayName = "CraftLife"
+description = '''
+A save system in the style of Half-Life. Quick save and quick load on a key, autosaves on
+level transitions, and a save menu with named slots. A save keeps the whole loaded world of
+the dimension you are in: every loaded chunk with its blocks and block entities, every mob,
+animal, dropped item and other entity, plus your position, health, armour, inventory,
+effects, food and experience. A load rolls all of it back to the state of the save, also far
+from where you stand. A saved chunk that is not loaded at load time goes back the moment the
+game loads it, so no area is left changed. Dimensions are found by their registry name, so
+modded dimensions, custom teleports and Immersive Portals links work.
+Player movement can use Half-Life 1 physics: 320 unit run speed, ground friction, air
+strafing, bunny hopping, the 45 unit jump and GoldSrc gravity. The sprint key is a slow walk.
+Crouching uses a low hitbox.
+'''
+
+[[dependencies.hlsave]]
+modId = "forge"
+mandatory = true
+versionRange = "[47,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.hlsave]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.20.1,1.21)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.hlsave]]
+modId = "cloth_config"
+mandatory = true
+versionRange = "[11,)"
+ordering = "AFTER"
+side = "CLIENT"

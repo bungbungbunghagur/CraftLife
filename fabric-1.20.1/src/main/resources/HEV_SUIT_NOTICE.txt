@@ -1,0 +1,4 @@
+HEV Suit code, HUD art and sounds in this mod come from the HEV Suit mod
+("HEV Suit Sound System") version 1.1.1+1.20.1 by loonietick/lunatic.
+Source: https://github.com/loonietick/H.E.V-suit
+License: MIT. Half-Life assets are property of Valve Corporation.

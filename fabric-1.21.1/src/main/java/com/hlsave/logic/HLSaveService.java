@@ -1,0 +1,290 @@
+package com.hlsave.logic;
+
+import com.hlsave.HLConfig;
+import com.hlsave.data.Action;
+import com.hlsave.data.SaveIndex;
+import com.hlsave.data.SlotInfo;
+import com.hlsave.net.NetworkHandler;
+import com.mojang.logging.LogUtils;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import org.slf4j.Logger;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The save system itself: quick save, quick load, autosave and named slots.
+ */
+public final class HLSaveService {
+
+    public static final String ID_QUICK = "quick";
+    public static final String ID_AUTO = "auto";
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Map<UUID, SaveIndex> CACHE = new HashMap<>();
+    private static final Set<UUID> LOADING = new HashSet<>();
+    private static final Set<UUID> SKIP_DIMENSION_AUTOSAVE = new HashSet<>();
+
+    public record Result(boolean ok, String message) {
+        public static Result ok(String message) {
+            return new Result(true, message);
+        }
+
+        public static Result fail(String message) {
+            return new Result(false, message);
+        }
+    }
+
+    public static Result handleAction(ServerPlayer player, Action action, String arg) {
+        switch (action) {
+            case QUICKSAVE:
+                return quicksave(player);
+            case QUICKLOAD:
+                return quickload(player);
+            case LIST:
+                NetworkHandler.sendSlots(player, list(player), true);
+                return new Result(true, null);
+            case SAVE:
+                return saveSlot(player, arg);
+            case LOAD:
+                return loadSlot(player, arg);
+            case DELETE:
+                return deleteSlot(player, arg);
+            case RESPAWN_LAST:
+                return respawnAtLatestSave(player);
+            default:
+                return Result.fail("Unknown action");
+        }
+    }
+
+    /**
+     * Half-Life death: respawn the player, then load the newest save. A quick save is used
+     * when it is newer than the last autosave, otherwise the autosave is loaded.
+     */
+    public static Result respawnAtLatestSave(ServerPlayer player) {
+        if (!player.isDeadOrDying()) {
+            return Result.ok(null);
+        }
+        SaveIndex index = index(player);
+        SlotInfo quick = index.byId(ID_QUICK);
+        SlotInfo auto = index.byId(ID_AUTO);
+        String id = null;
+        String label = null;
+        if (quick != null && (auto == null || quick.timestamp() >= auto.timestamp())) {
+            id = ID_QUICK;
+            label = "Quick save";
+        } else if (auto != null) {
+            id = ID_AUTO;
+            label = "Autosave";
+        }
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            return Result.fail("No server");
+        }
+        ServerPlayer respawned = server.getPlayerList().respawn(player, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        if (respawned != null && id != null) {
+            return load(respawned, id, label);
+        }
+        return Result.ok(null);
+    }
+
+    public static SaveIndex index(ServerPlayer player) {
+        return CACHE.computeIfAbsent(player.getUUID(), id -> SaveStorage.loadIndex(player.getServer(), id));
+    }
+
+    public static boolean isLoading(Player player) {
+        return LOADING.contains(player.getUUID());
+    }
+
+    /**
+     * A load moves the player to another dimension. That must not count as a level transition,
+     * so the next detected dimension change of this player is ignored.
+     */
+    public static boolean consumeDimensionAutosaveSkip(UUID playerId) {
+        return SKIP_DIMENSION_AUTOSAVE.remove(playerId);
+    }
+
+    /**
+     * Copies the player and, when enabled, the whole loaded world into one save tag.
+     */
+    public static CompoundTag capture(ServerPlayer player) {
+        CompoundTag tag = PlayerSnapshot.capture(player);
+        if (HLConfig.SNAPSHOT_WORLD.get() && player.level() instanceof ServerLevel level) {
+            try {
+                tag.put("World", WorldSnapshot.capture(level, player));
+            } catch (Exception exception) {
+                LOGGER.error("Could not copy the world into the save", exception);
+            }
+        }
+        return tag;
+    }
+
+    public static Result quicksave(ServerPlayer player) {
+        if (isLoading(player)) {
+            return Result.fail("A load is in progress");
+        }
+        store(player, ID_QUICK, "Quick Save", SlotInfo.KIND_QUICK, "Quick saved");
+        return Result.ok(null);
+    }
+
+    public static Result quickload(ServerPlayer player) {
+        if (index(player).byId(ID_QUICK) == null) {
+            return Result.fail("There is no quick save yet");
+        }
+        return load(player, ID_QUICK, "Quick save");
+    }
+
+    public static void autosave(ServerPlayer player) {
+        if (isLoading(player)) {
+            return;
+        }
+        store(player, ID_AUTO, "Autosave", SlotInfo.KIND_AUTO, "Autosaved");
+    }
+
+    public static Result saveSlot(ServerPlayer player, String name) {
+        if (isLoading(player)) {
+            return Result.fail("A load is in progress");
+        }
+        SaveIndex index = index(player);
+        int max = HLConfig.MAX_MANUAL_SAVES.get();
+        if (index.countManual() >= max) {
+            return Result.fail("All " + max + " save slots are full");
+        }
+        String clean = name == null ? "" : name.trim();
+        if (clean.isEmpty()) {
+            clean = "Save " + (index.countManual() + 1);
+        }
+        if (clean.length() > 32) {
+            clean = clean.substring(0, 32);
+        }
+        String id = "m" + index.nextManualId++;
+        store(player, id, clean, SlotInfo.KIND_MANUAL, null);
+        return Result.ok("Saved: " + clean);
+    }
+
+    private static void store(ServerPlayer player, String id, String name, String kind, String notice) {
+        CompoundTag data = capture(player);
+        UUID playerId = player.getUUID();
+        SaveStorage.saveSlot(player.getServer(), playerId, id, data);
+
+        SaveIndex index = index(player);
+        index.put(SlotInfo.of(id, kind, name, data));
+        SaveStorage.saveIndex(player.getServer(), playerId, index);
+
+        if (notice != null && HLConfig.SHOW_MESSAGES.get()) {
+            NetworkHandler.notify(player, notice, false);
+        }
+        NetworkHandler.sendSlots(player, list(player));
+    }
+
+    public static Result loadSlot(ServerPlayer player, String arg) {
+        SlotInfo slot = find(player, arg);
+        if (slot == null) {
+            return Result.fail("There is no save called '" + arg + "'");
+        }
+        return load(player, slot.id(), slot.name());
+    }
+
+    private static SlotInfo find(ServerPlayer player, String arg) {
+        if (arg == null || arg.isEmpty()) {
+            return null;
+        }
+        SaveIndex index = index(player);
+        for (SlotInfo slot : index.slots) {
+            if (slot.id().equalsIgnoreCase(arg)) {
+                return slot;
+            }
+        }
+        for (SlotInfo slot : index.slots) {
+            if (slot.name().equalsIgnoreCase(arg)) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    public static Result deleteSlot(ServerPlayer player, String id) {
+        SaveIndex index = index(player);
+        SlotInfo slot = find(player, id);
+        if (slot == null || !SlotInfo.KIND_MANUAL.equals(slot.kind())) {
+            return Result.fail("Only named saves can be deleted");
+        }
+        index.remove(slot.id());
+        SaveStorage.deleteSlot(player.getServer(), player.getUUID(), slot.id());
+        SaveStorage.saveIndex(player.getServer(), player.getUUID(), index);
+        NetworkHandler.sendSlots(player, list(player));
+        return Result.ok("Deleted: " + slot.name());
+    }
+
+    public static Result load(ServerPlayer player, String id, String label) {
+        if (player.isDeadOrDying()) {
+            return Result.fail("You cannot load while you are dead");
+        }
+        CompoundTag tag = SaveStorage.loadSlot(player.getServer(), player.getUUID(), id);
+        if (tag == null) {
+            return Result.fail("The save file is missing");
+        }
+        LOADING.add(player.getUUID());
+        boolean skipAuto = !player.level().dimension().location().toString().equals(tag.getString("Dimension"));
+        if (skipAuto) {
+            // A load that moves the player to another dimension is not a level transition.
+            SKIP_DIMENSION_AUTOSAVE.add(player.getUUID());
+        }
+        try {
+            if (HLConfig.RESTORE_WORLD.get() && !WorldSnapshot.apply(player.getServer(), tag)) {
+                if (skipAuto) {
+                    SKIP_DIMENSION_AUTOSAVE.remove(player.getUUID());
+                }
+                return Result.fail("Cannot load: the saved dimension does not exist");
+            }
+            if (!PlayerSnapshot.apply(player, tag)) {
+                if (skipAuto) {
+                    SKIP_DIMENSION_AUTOSAVE.remove(player.getUUID());
+                }
+                return Result.fail("Cannot load: the saved dimension does not exist");
+            }
+            if (HLConfig.SHOW_MESSAGES.get()) {
+                NetworkHandler.notify(player, "Loaded " + label.toLowerCase(Locale.ROOT), false);
+            }
+            return Result.ok(null);
+        } catch (RuntimeException exception) {
+            if (skipAuto) {
+                SKIP_DIMENSION_AUTOSAVE.remove(player.getUUID());
+            }
+            throw exception;
+        } finally {
+            LOADING.remove(player.getUUID());
+        }
+    }
+
+    public static List<SlotInfo> list(ServerPlayer player) {
+        return new ArrayList<>(index(player).slots);
+    }
+
+    public static void onLogout(ServerPlayer player) {
+        UUID playerId = player.getUUID();
+        CACHE.remove(playerId);
+        LOADING.remove(playerId);
+        SKIP_DIMENSION_AUTOSAVE.remove(playerId);
+    }
+
+    public static void flushAll(MinecraftServer server) {
+        CACHE.clear();
+        LOADING.clear();
+        SKIP_DIMENSION_AUTOSAVE.clear();
+        WorldSnapshot.clearPending();
+    }
+
+    private HLSaveService() {
+    }
+}

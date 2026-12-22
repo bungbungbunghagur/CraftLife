@@ -1,0 +1,16 @@
+{
+  "jars": [
+    {
+      "identifier": {
+        "group": "dev.lambdaurora.lambdynamiclights",
+        "artifact": "lambdynamiclights-runtime"
+      },
+      "version": {
+        "range": "[4.8.12+1.21.1,)",
+        "artifactVersion": "4.8.12+1.21.1"
+      },
+      "path": "META-INF/jarjar/lambdynamiclights-runtime-4.8.12+1.21.1-neoforge.jar",
+      "isObfuscated": false
+    }
+  ]
+}

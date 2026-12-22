@@ -1,0 +1,28 @@
+{
+  "jars": [
+    {
+      "identifier": {
+        "group": "org.thinkingstudio",
+        "artifact": "ryoamiclights"
+      },
+      "version": {
+        "range": "[0.2.3+mc1.20.1,)",
+        "artifactVersion": "0.2.3+mc1.20.1"
+      },
+      "path": "META-INF/jarjar/RyoamicLights-forge-0.2.3+mc1.20.1.jar",
+      "isObfuscated": false
+    },
+    {
+      "identifier": {
+        "group": "org.thinkingstudio",
+        "artifact": "obsidianui"
+      },
+      "version": {
+        "range": "[0.2.3+mc1.20.1,)",
+        "artifactVersion": "0.2.3+mc1.20.1"
+      },
+      "path": "META-INF/jarjar/ObsidianUI-forge-0.2.3+mc1.20.1.jar",
+      "isObfuscated": false
+    }
+  ]
+}

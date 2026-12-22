@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.hlsave.mixin",
+  "mixins": [
+    "MinecraftServerMixin",
+    "PlayerInteractMixin",
+    "EatMixin",
+    "FoodDataMixin",
+    "FoodMixin"
+  ],
+  "client": [
+    "EntityMixin",
+    "LivingEntityMixin",
+    "LocalPlayerMixin",
+    "MinecraftMixin",
+    "PlayerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
