@@ -5,13 +5,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Half-Life style death screen: press any key to respawn at the last save. */
+/** Half-Life style death screen: red screen, press any key to respawn at the last save. */
 public class HLDeathScreen extends Screen {
 
     private boolean sent;
 
     public HLDeathScreen() {
-        super(Component.literal("You have died"));
+        super(Component.empty());
     }
 
     @Override
@@ -26,9 +26,7 @@ public class HLDeathScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0xB8000000);
-        graphics.drawCenteredString(this.font, Component.literal("You have died"), this.width / 2, this.height / 2 - 24, 0xFFFFB000);
-        graphics.drawCenteredString(this.font, Component.literal("Press any key to respawn"), this.width / 2, this.height / 2 + 4, 0xFFFFFFFF);
+        graphics.fill(0, 0, this.width, this.height, 0xFFFF0000);
     }
 
     @Override
