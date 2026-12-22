@@ -67,7 +67,7 @@ public final class HLConfig {
 
         builder.comment("Half-Life 1 player movement for the local player.",
                         "Uses the GoldSrc defaults: sv_gravity 800, sv_maxspeed 320, sv_accelerate 10,",
-                        "sv_airaccelerate 10, sv_friction 4, sv_stopspeed 100, sv_edgefriction 2 and the",
+                        "sv_airaccelerate 7, sv_friction 4, sv_stopspeed 100, sv_edgefriction 2 and the",
                         "45 unit jump. One Half-Life unit is one inch and one block is one metre.",
                         "Crouch slows to one third. Bunny hopping, air strafing and GoldSrc ladder climbing work as in Half-Life 1.")
                 .push("movement");

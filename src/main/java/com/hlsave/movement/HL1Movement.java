@@ -50,7 +50,8 @@ public final class HL1Movement {
     private static final double MAX_SPEED = 320.0D * UNIT;
     private static final double MAX_VELOCITY = 2000.0D * UNIT;
     private static final double ACCELERATE = 10.0D;
-    private static final double AIR_ACCELERATE = 10.0D;
+    /** Air acceleration for bhop speed gain. Lower gives slower bhop gain. */
+    private static final double AIR_ACCELERATE = 7.0D;
     private static final double FRICTION = 4.0D;
     private static final double EDGE_FRICTION = 2.0D;
     private static final double STOP_SPEED = 100.0D * UNIT;
