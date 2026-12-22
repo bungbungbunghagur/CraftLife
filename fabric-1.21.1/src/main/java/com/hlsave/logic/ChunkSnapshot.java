@@ -137,17 +137,31 @@ public final class ChunkSnapshot {
     }
 
     private static void restoreSection(ServerLevel level, LevelChunk chunk, CompoundTag tag) {
-        int baseY = tag.getInt("Y") << 4;
+        int sectionY = tag.getInt("Y");
+        int baseY = sectionY << 4;
+        int sectionIndex = sectionY - level.getMinSection();
+        LevelChunkSection[] sections = chunk.getSections();
+        if (sectionIndex < 0 || sectionIndex >= sections.length) {
+            return;
+        }
+        LevelChunkSection section = sections[sectionIndex];
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
 
         if (tag.contains("Single")) {
             BlockState state = Block.stateById(tag.getInt("Single"));
+            if (state == null) {
+                return;
+            }
+            // Keep the whole section when every block in it already has the saved state.
+            if (!section.maybeHas(other -> other != state)) {
+                return;
+            }
             for (int y = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z++) {
                     for (int x = 0; x < 16; x++) {
-                        place(level, chunk, pos, minX + x, baseY + y, minZ + z, state);
+                        place(level, section, pos, minX + x, baseY + y, minZ + z, x, y, z, state);
                     }
                 }
             }
@@ -156,11 +170,11 @@ public final class ChunkSnapshot {
 
         if (tag.contains("Ids")) {
             int[] ids = tag.getIntArray("Ids");
-            for (int index = 0; index < SECTION_VOLUME && index < ids.length; index++) {
-                int y = index >> 8;
-                int z = (index >> 4) & 15;
-                int x = index & 15;
-                place(level, chunk, pos, minX + x, baseY + y, minZ + z, Block.stateById(ids[index]));
+            for (int i = 0; i < SECTION_VOLUME && i < ids.length; i++) {
+                int y = i >> 8;
+                int z = (i >> 4) & 15;
+                int x = i & 15;
+                place(level, section, pos, minX + x, baseY + y, minZ + z, x, y, z, Block.stateById(ids[i]));
             }
             return;
         }
@@ -170,27 +184,31 @@ public final class ChunkSnapshot {
         if (palette.length == 0 || data.length == 0) {
             return;
         }
-        for (int index = 0; index < SECTION_VOLUME && index < data.length; index++) {
-            int entry = data[index] & 0xFF;
+        BlockState[] states = new BlockState[palette.length];
+        for (int i = 0; i < palette.length; i++) {
+            states[i] = Block.stateById(palette[i]);
+        }
+        for (int i = 0; i < SECTION_VOLUME && i < data.length; i++) {
+            int entry = data[i] & 0xFF;
             if (entry >= palette.length) {
                 continue;
             }
-            int y = index >> 8;
-            int z = (index >> 4) & 15;
-            int x = index & 15;
-            place(level, chunk, pos, minX + x, baseY + y, minZ + z, Block.stateById(palette[entry]));
+            int y = i >> 8;
+            int z = (i >> 4) & 15;
+            int x = i & 15;
+            place(level, section, pos, minX + x, baseY + y, minZ + z, x, y, z, states[entry]);
         }
     }
 
-    private static void place(ServerLevel level, LevelChunk chunk, BlockPos.MutableBlockPos pos,
-                              int x, int y, int z, BlockState state) {
+    private static void place(ServerLevel level, LevelChunkSection section, BlockPos.MutableBlockPos pos,
+                              int x, int y, int z, int localX, int localY, int localZ, BlockState state) {
         if (state == null || y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) {
             return;
         }
-        pos.set(x, y, z);
-        if (chunk.getBlockState(pos) == state) {
+        if (section.getBlockState(localX, localY, localZ) == state) {
             return;
         }
+        pos.set(x, y, z);
         level.setBlock(pos, state, SET_FLAGS);
     }
 

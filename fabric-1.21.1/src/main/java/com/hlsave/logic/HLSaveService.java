@@ -82,14 +82,20 @@ public final class HLSaveService {
         SaveIndex index = index(player);
         SlotInfo quick = index.byId(ID_QUICK);
         SlotInfo auto = index.byId(ID_AUTO);
+        SlotInfo chosen = newest(quick, auto);
+        if (chosen != null && chosen.health() <= 0.0F) {
+            // A save made while the player was dead must not be used to respawn when there
+            // is an older save with the player alive.
+            SlotInfo alive = newest(isAlive(quick) ? quick : null, isAlive(auto) ? auto : null);
+            if (alive != null) {
+                chosen = alive;
+            }
+        }
         String id = null;
         String label = null;
-        if (quick != null && (auto == null || quick.timestamp() >= auto.timestamp())) {
-            id = ID_QUICK;
-            label = "Quick save";
-        } else if (auto != null) {
-            id = ID_AUTO;
-            label = "Autosave";
+        if (chosen != null) {
+            id = chosen.id();
+            label = SlotInfo.KIND_QUICK.equals(chosen.kind()) ? "Quick save" : "Autosave";
         }
         MinecraftServer server = player.getServer();
         if (server == null) {
@@ -101,6 +107,20 @@ public final class HLSaveService {
             PENDING_RESPAWN_LOAD.put(player.getUUID(), new PendingRespawnLoad(id, label, server.getTickCount() + 1));
         }
         return Result.ok(null);
+    }
+
+    private static boolean isAlive(SlotInfo slot) {
+        return slot != null && slot.health() > 0.0F;
+    }
+
+    private static SlotInfo newest(SlotInfo a, SlotInfo b) {
+        if (a == null) {
+            return b;
+        }
+        if (b == null) {
+            return a;
+        }
+        return a.timestamp() >= b.timestamp() ? a : b;
     }
 
     /** True when the player has a save load that waits for the respawn to finish. */
@@ -133,7 +153,13 @@ public final class HLSaveService {
                 continue;
             }
             PENDING_RESPAWN_LOAD.remove(playerId);
-            Result result = load(player, pending.id(), pending.label());
+            Result result;
+            try {
+                result = load(player, pending.id(), pending.label());
+            } catch (RuntimeException exception) {
+                LOGGER.error("Could not load the save after respawn", exception);
+                continue;
+            }
             if (result.ok()) {
                 loaded.add(playerId);
             } else if (result.message() != null) {
@@ -178,6 +204,9 @@ public final class HLSaveService {
         if (isLoading(player)) {
             return Result.fail("A load is in progress");
         }
+        if (player.isDeadOrDying() || player.getHealth() <= 0.0F) {
+            return Result.fail("You cannot save while you are dead");
+        }
         store(player, ID_QUICK, "Quick Save", SlotInfo.KIND_QUICK, "Quick saved");
         return Result.ok(null);
     }
@@ -195,7 +224,8 @@ public final class HLSaveService {
     }
 
     public static void autosave(ServerPlayer player) {
-        if (isLoading(player)) {
+        if (isLoading(player) || player.isDeadOrDying() || player.getHealth() <= 0.0F) {
+            // A save of a dead player would bring the player back dead on load.
             return;
         }
         store(player, ID_AUTO, "Autosave", SlotInfo.KIND_AUTO, "Autosaved");
@@ -204,6 +234,9 @@ public final class HLSaveService {
     public static Result saveSlot(ServerPlayer player, String name) {
         if (isLoading(player)) {
             return Result.fail("A load is in progress");
+        }
+        if (player.isDeadOrDying() || player.getHealth() <= 0.0F) {
+            return Result.fail("You cannot save while you are dead");
         }
         SaveIndex index = index(player);
         int max = HLConfig.MAX_MANUAL_SAVES.get();

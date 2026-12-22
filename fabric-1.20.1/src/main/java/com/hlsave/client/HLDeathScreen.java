@@ -8,7 +8,8 @@ import net.minecraft.network.chat.Component;
 /** Half-Life style death screen: red screen, press any key to respawn at the last save. */
 public class HLDeathScreen extends Screen {
 
-    private boolean sent;
+    private static final long RESEND_MS = 1000L;
+    private long lastSent;
 
     public HLDeathScreen() {
         super(Component.empty());
@@ -42,8 +43,9 @@ public class HLDeathScreen extends Screen {
     }
 
     private void trigger() {
-        if (!sent) {
-            sent = true;
+        long now = System.currentTimeMillis();
+        if (lastSent == 0L || now - lastSent >= RESEND_MS) {
+            lastSent = now;
             HLActions.send(Action.RESPAWN_LAST, "");
         }
     }

@@ -79,7 +79,8 @@ public final class ServerEvents {
         for (UUID id : due) {
             ServerPlayer player = running.getPlayerList().getPlayer(id);
             if (player == null || skip.contains(id) || HLSaveService.isLoading(player)
-                    || HLSaveService.hasPendingRespawnLoad(id)) {
+                    || HLSaveService.hasPendingRespawnLoad(id)
+                    || player.isDeadOrDying() || player.getHealth() <= 0.0F) {
                 continue;
             }
             Integer last = LAST_AUTOSAVE_TICK.get(id);
@@ -109,7 +110,8 @@ public final class ServerEvents {
             return;
         }
         for (ServerPlayer player : running.getPlayerList().getPlayers()) {
-            if (player != null && !HLSaveService.isLoading(player)) {
+            if (player != null && !HLSaveService.isLoading(player)
+                    && !player.isDeadOrDying() && player.getHealth() > 0.0F) {
                 PENDING_AUTOSAVE.add(player.getUUID());
             }
         }

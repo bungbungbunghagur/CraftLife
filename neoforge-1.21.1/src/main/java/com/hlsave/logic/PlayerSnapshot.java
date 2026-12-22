@@ -89,7 +89,12 @@ public final class PlayerSnapshot {
 
         player.setDeltaMovement(Vec3.ZERO);
         player.fallDistance = 0.0F;
-        player.setHealth(Math.min(tag.getFloat("Health"), player.getMaxHealth()));
+        float health = tag.getFloat("Health");
+        if (!(health > 0.0F) || !Float.isFinite(health)) {
+            // A save made while the player was dead must never keep the player dead after a load.
+            health = player.getMaxHealth();
+        }
+        player.setHealth(Math.min(health, player.getMaxHealth()));
         player.setAbsorptionAmount(tag.getFloat("Absorption"));
 
         FoodData food = player.getFoodData();
