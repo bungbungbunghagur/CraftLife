@@ -64,7 +64,7 @@ public final class HL1Movement {
     /** Sideways input multiplier for air movement with forward or back held. */
     private static final double AIR_STRAFE_SPEED_MULTIPLIER = 0.7D;
     /** Air acceleration for A/D strafing without forward or back. Sharper turns, but a fast 180 still loses speed. */
-    private static final double AIR_STRAFE_ACCELERATE = 8.0D;
+    private static final double AIR_STRAFE_ACCELERATE = 9.0D;
     /** Block step height used by HL1 movement. One full block, so walking up a block needs no jump. */
     private static final double BLOCK_STEP_HEIGHT = 1.0D;
     /** Upward speed while pushing into a wall in water, so the player climbs out of the water. */
