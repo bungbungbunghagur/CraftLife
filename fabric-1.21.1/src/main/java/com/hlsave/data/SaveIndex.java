@@ -15,6 +15,7 @@ public final class SaveIndex {
 
     public final List<SlotInfo> slots = new ArrayList<>();
     public int nextManualId;
+    public boolean saveOverwritten;
 
     public void put(SlotInfo info) {
         for (int i = 0; i < this.slots.size(); i++) {
@@ -53,6 +54,7 @@ public final class SaveIndex {
         CompoundTag tag = new CompoundTag();
         tag.putInt("Format", 1);
         tag.putInt("NextManual", this.nextManualId);
+        tag.putBoolean("SaveOverwritten", this.saveOverwritten);
         ListTag list = new ListTag();
         for (SlotInfo slot : this.slots) {
             list.add(slot.toTag());
@@ -64,6 +66,7 @@ public final class SaveIndex {
     public static SaveIndex fromTag(CompoundTag tag) {
         SaveIndex index = new SaveIndex();
         index.nextManualId = tag.getInt("NextManual");
+        index.saveOverwritten = tag.getBoolean("SaveOverwritten");
         ListTag list = tag.getList("Slots", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             index.slots.add(SlotInfo.fromTag(list.getCompound(i)));

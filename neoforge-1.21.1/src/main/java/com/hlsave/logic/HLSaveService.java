@@ -200,9 +200,60 @@ public final class HLSaveService {
         return tag;
     }
 
+    /** True on a multiplayer server. Half-Life autosaves and quicksaves are off there. */
+    public static boolean isServer(MinecraftServer server) {
+        return server != null && !server.isSingleplayer();
+    }
+
+    /** Removes the Half-Life autosave and quicksave of a player on a server. */
+    public static void removeServerSaves(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (!isServer(server)) {
+            return;
+        }
+        SaveIndex index = index(player);
+        boolean had = index.byId(ID_QUICK) != null || index.byId(ID_AUTO) != null;
+        index.remove(ID_QUICK);
+        index.remove(ID_AUTO);
+        SaveStorage.deleteSlot(server, player.getUUID(), ID_QUICK);
+        SaveStorage.deleteSlot(server, player.getUUID(), ID_AUTO);
+        if (had) {
+            SaveStorage.saveIndex(server, player.getUUID(), index);
+        }
+    }
+
+    /** True when a scripted event (Null or CROWNED) has overwritten the save function. */
+    public static boolean isSaveOverwritten(ServerPlayer player) {
+        return index(player).saveOverwritten;
+    }
+
+    /** Stops Half-Life autosaves and quicksaves for this player and removes the old ones. */
+    public static void markSaveOverwritten(ServerPlayer player) {
+        SaveIndex index = index(player);
+        if (index.saveOverwritten) {
+            return;
+        }
+        index.saveOverwritten = true;
+        index.remove(ID_QUICK);
+        index.remove(ID_AUTO);
+        MinecraftServer server = player.getServer();
+        if (server != null) {
+            SaveStorage.deleteSlot(server, player.getUUID(), ID_QUICK);
+            SaveStorage.deleteSlot(server, player.getUUID(), ID_AUTO);
+            SaveStorage.saveIndex(server, player.getUUID(), index);
+            NetworkHandler.sendSlots(player, list(player));
+        }
+    }
+
     public static Result quicksave(ServerPlayer player) {
         if (isLoading(player)) {
             return Result.fail("A load is in progress");
+        }
+        if (isServer(player.getServer())) {
+            return Result.fail("Half-Life saves are off on servers");
+        }
+        if (isSaveOverwritten(player)) {
+            return Result.fail("ERROR: save function overwritten");
         }
         if (player.isDeadOrDying() || player.getHealth() <= 0.0F) {
             return Result.fail("You cannot save while you are dead");
@@ -220,10 +271,14 @@ public final class HLSaveService {
 
     /** True when this player has no autosave yet, so a new world gets one on first join. */
     public static boolean needsInitialAutosave(ServerPlayer player) {
-        return index(player).byId(ID_AUTO) == null;
+        return !isServer(player.getServer()) && !isSaveOverwritten(player)
+                && index(player).byId(ID_AUTO) == null;
     }
 
     public static void autosave(ServerPlayer player) {
+        if (isServer(player.getServer()) || isSaveOverwritten(player)) {
+            return;
+        }
         if (isLoading(player) || player.isDeadOrDying() || player.getHealth() <= 0.0F) {
             // A save of a dead player would bring the player back dead on load.
             return;

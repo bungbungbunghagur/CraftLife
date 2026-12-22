@@ -5,6 +5,8 @@ import com.hlsave.HLSaveMod;
 import com.hlsave.logic.HLSaveService;
 import com.hlsave.logic.WorldSnapshot;
 import com.hlsave.net.UseModes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -19,6 +21,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -70,7 +73,8 @@ public final class ServerEvents {
     }
 
     private static void runPendingAutosaves(MinecraftServer running, int tick, Set<UUID> skip) {
-        if (PENDING_AUTOSAVE.isEmpty()) {
+        if (PENDING_AUTOSAVE.isEmpty() || HLSaveService.isServer(running)) {
+            PENDING_AUTOSAVE.clear();
             return;
         }
         Set<UUID> due = new HashSet<>(PENDING_AUTOSAVE);
@@ -80,6 +84,7 @@ public final class ServerEvents {
             ServerPlayer player = running.getPlayerList().getPlayer(id);
             if (player == null || skip.contains(id) || HLSaveService.isLoading(player)
                     || HLSaveService.hasPendingRespawnLoad(id)
+                    || HLSaveService.isSaveOverwritten(player)
                     || player.isDeadOrDying() || player.getHealth() <= 0.0F) {
                 continue;
             }
@@ -96,6 +101,8 @@ public final class ServerEvents {
     public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             if (HLConfig.AUTOSAVE_ON_DIMENSION_CHANGE.get()
+                    && !HLSaveService.isServer(player.getServer())
+                    && !HLSaveService.isSaveOverwritten(player)
                     && !HLSaveService.consumeDimensionAutosaveSkip(player.getUUID())
                     && !HLSaveService.hasPendingRespawnLoad(player.getUUID())) {
                 // Save at the start of the new level on the next server tick, like a Half-Life level transition.
@@ -106,11 +113,12 @@ public final class ServerEvents {
 
     /** Called by the vanilla save hook. The Half-Life autosave is made on the next server tick. */
     public static void queueVanillaAutosave(MinecraftServer running) {
-        if (running == null || running.getPlayerList() == null) {
+        if (running == null || running.getPlayerList() == null || HLSaveService.isServer(running)) {
             return;
         }
         for (ServerPlayer player : running.getPlayerList().getPlayers()) {
             if (player != null && !HLSaveService.isLoading(player)
+                    && !HLSaveService.isSaveOverwritten(player)
                     && !player.isDeadOrDying() && player.getHealth() > 0.0F) {
                 PENDING_AUTOSAVE.add(player.getUUID());
             }
@@ -124,9 +132,35 @@ public final class ServerEvents {
         }
     }
 
+    /**
+     * Watches chat messages. A scripted horror event overwrites the save function:
+     * Null joining the world in The Broken Script, or CROWNED teleporting to the player in Belowland.
+     */
+    public static void onSystemMessage(ServerPlayer player, Component message) {
+        if (player == null || message == null) {
+            return;
+        }
+        String text = message.getString().toLowerCase(Locale.ROOT);
+        boolean nullJoined = text.contains("null joined the game") || text.contains("null has arrived");
+        if (!nullJoined && message.getContents() instanceof TranslatableContents translatable
+                && "multiplayer.player.joined".equals(translatable.getKey())) {
+            for (Object arg : translatable.getArgs()) {
+                String name = arg instanceof Component component ? component.getString() : String.valueOf(arg);
+                if ("null".equalsIgnoreCase(name.trim())) {
+                    nullJoined = true;
+                    break;
+                }
+            }
+        }
+        if (nullJoined || text.contains("teleported crowned to")) {
+            HLSaveService.markSaveOverwritten(player);
+        }
+    }
+
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            HLSaveService.removeServerSaves(player);
             queueInitialAutosave(player);
         }
     }

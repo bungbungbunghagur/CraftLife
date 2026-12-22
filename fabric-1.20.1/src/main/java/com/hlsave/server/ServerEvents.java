@@ -30,7 +30,10 @@ public final class ServerEvents {
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(
                 (player, origin, destination) -> onDimensionChange(player));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, running) -> onLogout(handler.player));
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, running) -> queueInitialAutosave(handler.player));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, running) -> {
+            HLSaveService.removeServerSaves(handler.player);
+            queueInitialAutosave(handler.player);
+        });
     }
 
     private static void onServerStarted(MinecraftServer running) {
@@ -52,7 +55,8 @@ public final class ServerEvents {
     }
 
     private static void runPendingAutosaves(MinecraftServer running, int tick, Set<UUID> skip) {
-        if (PENDING_AUTOSAVE.isEmpty()) {
+        if (PENDING_AUTOSAVE.isEmpty() || HLSaveService.isServer(running)) {
+            PENDING_AUTOSAVE.clear();
             return;
         }
         Set<UUID> due = new HashSet<>(PENDING_AUTOSAVE);
@@ -62,6 +66,7 @@ public final class ServerEvents {
             ServerPlayer player = running.getPlayerList().getPlayer(id);
             if (player == null || skip.contains(id) || HLSaveService.isLoading(player)
                     || HLSaveService.hasPendingRespawnLoad(id)
+                    || HLSaveService.isSaveOverwritten(player)
                     || player.isDeadOrDying() || player.getHealth() <= 0.0F) {
                 continue;
             }
@@ -76,6 +81,8 @@ public final class ServerEvents {
 
     private static void onDimensionChange(ServerPlayer player) {
         if (HLConfig.AUTOSAVE_ON_DIMENSION_CHANGE.get()
+                && !HLSaveService.isServer(player.getServer())
+                && !HLSaveService.isSaveOverwritten(player)
                 && !HLSaveService.consumeDimensionAutosaveSkip(player.getUUID())
                 && !HLSaveService.hasPendingRespawnLoad(player.getUUID())) {
             // Save at the start of the new level on the next server tick, like a Half-Life level transition.
@@ -85,11 +92,12 @@ public final class ServerEvents {
 
     /** Called by the vanilla save hook. The Half-Life autosave is made on the next server tick. */
     public static void queueVanillaAutosave(MinecraftServer running) {
-        if (running == null || running.getPlayerList() == null) {
+        if (running == null || running.getPlayerList() == null || HLSaveService.isServer(running)) {
             return;
         }
         for (ServerPlayer player : running.getPlayerList().getPlayers()) {
             if (player != null && !HLSaveService.isLoading(player)
+                    && !HLSaveService.isSaveOverwritten(player)
                     && !player.isDeadOrDying() && player.getHealth() > 0.0F) {
                 PENDING_AUTOSAVE.add(player.getUUID());
             }

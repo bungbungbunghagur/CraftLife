@@ -27,7 +27,7 @@ public class HLDeathScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0xFFFF0000);
+        graphics.fill(0, 0, this.width, this.height, 0xCCFF0000);
     }
 
     @Override
