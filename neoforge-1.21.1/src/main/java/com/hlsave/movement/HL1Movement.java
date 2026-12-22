@@ -61,8 +61,10 @@ public final class HL1Movement {
     private static final double AIR_ACCELERATE_CAP = 95.0D * UNIT;
     /** Sideways (strafe) key input multiplier for walking, water and ladders. */
     private static final double STRAFE_SPEED_MULTIPLIER = 1.0D;
-    /** Sideways input multiplier for air movement. Full side input lets air strafes turn sharper. */
-    private static final double AIR_STRAFE_SPEED_MULTIPLIER = 1.0D;
+    /** Sideways input multiplier for air movement with forward or back held. */
+    private static final double AIR_STRAFE_SPEED_MULTIPLIER = 0.7D;
+    /** Air acceleration for A/D strafing without forward or back. Sharper turns, but a fast 180 still loses speed. */
+    private static final double AIR_STRAFE_ACCELERATE = 8.0D;
     /** Block step height used by HL1 movement. One full block, so walking up a block needs no jump. */
     private static final double BLOCK_STEP_HEIGHT = 1.0D;
     /** Upward speed while pushing into a wall in water, so the player climbs out of the water. */
@@ -412,8 +414,11 @@ public final class HL1Movement {
         boolean startedAirborne = !s.onGround;
         boolean midGroundFrame = s.midGround;
         s.midGround = false;
-        // Air movement keeps the old side speed, so the bhop speed gain does not change.
-        double airLeft = inLeft * AIR_STRAFE_SPEED_MULTIPLIER;
+        // Only A/D strafing without forward or back gets the sharper air strafe. Holding W or S
+        // keeps the old side speed and acceleration, so W strafing does not give the same turn.
+        boolean pureStrafe = Math.abs(inForward) < 1.0E-4D;
+        double airLeft = inLeft * (pureStrafe ? STRAFE_SPEED_MULTIPLIER : AIR_STRAFE_SPEED_MULTIPLIER);
+        double airAccel = pureStrafe ? AIR_STRAFE_ACCELERATE : AIR_ACCELERATE;
         double airMag = Math.sqrt(airLeft * airLeft + inForward * inForward);
         double airRawSpeed = airMag * CL_FORWARD_SPEED;
         if (walkKey) {
@@ -536,7 +541,7 @@ public final class HL1Movement {
             boolean waterClimbOut = false;
             if (airMag > 1.0E-4D && airInputSpeed > 0.0D) {
                 double[] dir = horizontalDirection(yaw, airLeft, inForward, airMag);
-                airAccelerate(s, dir[0], dir[1], airInputSpeed, AIR_ACCELERATE, dt);
+                airAccelerate(s, dir[0], dir[1], airInputSpeed, airAccel, dt);
                 // At the water surface, keep rising and step onto the ledge when pushing into a wall.
                 if (water >= 1 && isAgainstWall(player, dir[0], dir[1])) {
                     s.vy = Math.max(s.vy, WATER_CLIMB_SPEED);
