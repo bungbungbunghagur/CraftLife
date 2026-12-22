@@ -61,8 +61,8 @@ public final class HL1Movement {
     private static final double AIR_ACCELERATE_CAP = 95.0D * UNIT;
     /** Sideways (strafe) key input multiplier for walking, water and ladders. */
     private static final double STRAFE_SPEED_MULTIPLIER = 1.0D;
-    /** Sideways input multiplier for air movement. Keeps the bhop speed gain unchanged. */
-    private static final double AIR_STRAFE_SPEED_MULTIPLIER = 0.7D;
+    /** Sideways input multiplier for air movement. Full side input lets air strafes turn sharper. */
+    private static final double AIR_STRAFE_SPEED_MULTIPLIER = 1.0D;
     /** Block step height used by HL1 movement. One full block, so walking up a block needs no jump. */
     private static final double BLOCK_STEP_HEIGHT = 1.0D;
     /** Upward speed while pushing into a wall in water, so the player climbs out of the water. */
