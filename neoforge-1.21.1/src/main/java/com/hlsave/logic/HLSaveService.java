@@ -34,6 +34,7 @@ public final class HLSaveService {
     private static final Map<UUID, SaveIndex> CACHE = new HashMap<>();
     private static final Set<UUID> LOADING = new HashSet<>();
     private static final Set<UUID> SKIP_DIMENSION_AUTOSAVE = new HashSet<>();
+    private static final Map<UUID, PendingRespawnLoad> PENDING_RESPAWN_LOAD = new HashMap<>();
 
     public record Result(boolean ok, String message) {
         public static Result ok(String message) {
@@ -43,6 +44,9 @@ public final class HLSaveService {
         public static Result fail(String message) {
             return new Result(false, message);
         }
+    }
+
+    private record PendingRespawnLoad(String id, String label, int readyTick) {
     }
 
     public static Result handleAction(ServerPlayer player, Action action, String arg) {
@@ -93,9 +97,50 @@ public final class HLSaveService {
         }
         ServerPlayer respawned = server.getPlayerList().respawn(player, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
         if (respawned != null && id != null) {
-            return load(respawned, id, label);
+            // Wait until the player has respawned, then load the save on a later tick.
+            PENDING_RESPAWN_LOAD.put(player.getUUID(), new PendingRespawnLoad(id, label, server.getTickCount() + 1));
         }
         return Result.ok(null);
+    }
+
+    /** True when the player has a save load that waits for the respawn to finish. */
+    public static boolean hasPendingRespawnLoad(UUID playerId) {
+        return PENDING_RESPAWN_LOAD.containsKey(playerId);
+    }
+
+    /**
+     * Loads the newest save after the player respawned. This runs on the server tick after
+     * the respawn, so the respawn has finished before the save is loaded.
+     * Returns the players whose save was loaded on this tick.
+     */
+    public static Set<UUID> tickPendingRespawnLoads(MinecraftServer server) {
+        if (PENDING_RESPAWN_LOAD.isEmpty()) {
+            return Set.of();
+        }
+        Set<UUID> loaded = new HashSet<>();
+        int tick = server.getTickCount();
+        for (UUID playerId : new ArrayList<>(PENDING_RESPAWN_LOAD.keySet())) {
+            PendingRespawnLoad pending = PENDING_RESPAWN_LOAD.get(playerId);
+            if (pending == null || tick < pending.readyTick()) {
+                continue;
+            }
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+            if (player == null) {
+                PENDING_RESPAWN_LOAD.remove(playerId);
+                continue;
+            }
+            if (player.isDeadOrDying()) {
+                continue;
+            }
+            PENDING_RESPAWN_LOAD.remove(playerId);
+            Result result = load(player, pending.id(), pending.label());
+            if (result.ok()) {
+                loaded.add(playerId);
+            } else if (result.message() != null) {
+                LOGGER.warn("Could not load the save after respawn: {}", result.message());
+            }
+        }
+        return loaded;
     }
 
     public static SaveIndex index(ServerPlayer player) {
@@ -281,12 +326,14 @@ public final class HLSaveService {
         CACHE.remove(playerId);
         LOADING.remove(playerId);
         SKIP_DIMENSION_AUTOSAVE.remove(playerId);
+        PENDING_RESPAWN_LOAD.remove(playerId);
     }
 
     public static void flushAll(MinecraftServer server) {
         CACHE.clear();
         LOADING.clear();
         SKIP_DIMENSION_AUTOSAVE.clear();
+        PENDING_RESPAWN_LOAD.clear();
         WorldSnapshot.clearPending();
     }
 

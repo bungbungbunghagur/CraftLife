@@ -483,7 +483,7 @@ public final class HL1Movement {
                 player.setOnGround(false);
             } else if (!s.onGround) {
                 s.oldJump = true;
-            } else if (!s.oldJump || HLConfig.AUTO_JUMP.get()) {
+            } else if (!s.oldJump || midGroundFrame || HLConfig.AUTO_JUMP.get()) {
                 s.onGround = false;
                 player.setOnGround(false);
                 s.vy = JUMP_IMPULSE;
@@ -567,7 +567,7 @@ public final class HL1Movement {
                 land(player, s);
             }
         } else if (midGroundFrame) {
-            // Jumpbug: unduck on the ground and jump in the same tick.
+            // Jumpbug: unduck on the ground and jump in the same tick, also with held jump.
             // Duckbug: unduck on the ground and leave it in the same tick.
             s.fallSpeed = 0.0D;
             player.resetFallDistance();

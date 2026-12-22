@@ -47,10 +47,11 @@ public final class ServerEvents {
         }
         int tick = running.getTickCount();
         WorldSnapshot.tick(running);
-        runPendingAutosaves(running, tick);
+        Set<UUID> respawnLoaded = HLSaveService.tickPendingRespawnLoads(running);
+        runPendingAutosaves(running, tick, respawnLoaded);
     }
 
-    private static void runPendingAutosaves(MinecraftServer running, int tick) {
+    private static void runPendingAutosaves(MinecraftServer running, int tick, Set<UUID> skip) {
         if (PENDING_AUTOSAVE.isEmpty()) {
             return;
         }
@@ -59,7 +60,8 @@ public final class ServerEvents {
         int cooldown = HLConfig.AUTOSAVE_COOLDOWN_TICKS.get();
         for (UUID id : due) {
             ServerPlayer player = running.getPlayerList().getPlayer(id);
-            if (player == null || HLSaveService.isLoading(player)) {
+            if (player == null || skip.contains(id) || HLSaveService.isLoading(player)
+                    || HLSaveService.hasPendingRespawnLoad(id)) {
                 continue;
             }
             Integer last = LAST_AUTOSAVE_TICK.get(id);
@@ -73,7 +75,8 @@ public final class ServerEvents {
 
     private static void onDimensionChange(ServerPlayer player) {
         if (HLConfig.AUTOSAVE_ON_DIMENSION_CHANGE.get()
-                && !HLSaveService.consumeDimensionAutosaveSkip(player.getUUID())) {
+                && !HLSaveService.consumeDimensionAutosaveSkip(player.getUUID())
+                && !HLSaveService.hasPendingRespawnLoad(player.getUUID())) {
             // Save at the start of the new level on the next server tick, like a Half-Life level transition.
             PENDING_AUTOSAVE.add(player.getUUID());
         }

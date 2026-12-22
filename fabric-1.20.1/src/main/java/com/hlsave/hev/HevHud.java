@@ -510,8 +510,9 @@ public class HevHud {
                      int hp = Math.round(Mth.clamp(raw / maxH * 100.0F, 0.0F, 100.0F));
                      int armorPct = Math.max(0, getScaledArmorValue(player));
                      ItemStack mainHand = player.getMainHandItem();
-                     int loaded = mainHand.isEmpty() ? 0 : mainHand.getCount();
-                     int reserve = mainHand.isEmpty() ? 0 : calculateTotalAmmo(player, mainHand.getItem());
+                     boolean showAmmo = HevSettings.hudAmmoEnabled && isAmmoWeapon(mainHand);
+                     int loaded = showAmmo ? mainHand.getCount() : 0;
+                     int reserve = showAmmo ? calculateTotalAmmo(player, mainHand.getItem()) : 0;
                      String lStr = Integer.toString(Math.max(0, loaded));
                      String rStr = Integer.toString(Math.max(0, reserve));
                      boolean showO2 = player.isUnderWater() || player.getAirSupply() < player.getMaxAirSupply();
@@ -658,7 +659,7 @@ public class HevHud {
                            drawDigitStringScaled(graphics, Integer.toString(armorPctClamped), xLeft, armorDigitsBase, uiDigitScale, PRIMARY, "armor_digits");
                         }
 
-                        if (HevSettings.hudAmmoEnabled && !mainHand.isEmpty()) {
+                        if (showAmmo) {
                            int rWidth = measureDigitString(rStr, uiDigitScale);
                            int dividerGap = Math.max(6, Math.round(targetDigitH * 0.45F));
                            int startR = width - uiPAD - rWidth;
@@ -707,30 +708,25 @@ public class HevHud {
       return (int)(baseArmor * durabilityMultiplier * 5.0);
    }
 
+   private static boolean isAmmoWeapon(ItemStack stack) {
+      return !stack.isEmpty()
+         && (stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem);
+   }
+
    private static int calculateTotalAmmo(Player player, Item item) {
       if (!(item instanceof BowItem) && !(item instanceof CrossbowItem)) {
-         int total = 0;
-
-         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (stack.getItem() == item) {
-               total += stack.getCount();
-            }
-         }
-
-         return total;
-      } else {
-         int total = 0;
-
-         for (int ix = 0; ix < player.getInventory().getContainerSize(); ix++) {
-            ItemStack stack = player.getInventory().getItem(ix);
-            if (stack.getItem() instanceof ArrowItem) {
-               total += stack.getCount();
-            }
-         }
-
-         return total;
+         return 0;
       }
+      int total = 0;
+
+      for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+         ItemStack stack = player.getInventory().getItem(i);
+         if (stack.getItem() instanceof ArrowItem) {
+            total += stack.getCount();
+         }
+      }
+
+      return total;
    }
 
    private static double calculateArmorDurabilityMultiplier(Player player) {
