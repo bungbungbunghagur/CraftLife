@@ -140,10 +140,39 @@ public final class HL1Movement {
                 && !player.isSwimming();
     }
 
-    /** Keeps the local player in the crouch pose in mid-air too, when the crouch key is held. */
+    /**
+     * Keeps the pose valid for HL1 movement: crouch while the crouch key is held, keep the
+     * crouch pose while a stand-up is pending, and undo the vanilla SWIMMING fallback when
+     * the standing box is blocked on dry land. It never switches to standing while the
+     * standing box does not fit, so the hitbox cannot clip into a roof.
+     */
     public static void updatePlayerPose(LocalPlayer player) {
-        if (usesHL1(player) && player.isShiftKeyDown() && player.getPose() != Pose.CROUCHING) {
-            player.setPose(Pose.CROUCHING);
+        if (!shouldApply(player) || player.isFallFlying() || player.isPassenger()
+                || player.isSpectator() || player.isSleeping() || player.isInWater()) {
+            return;
+        }
+        if (player.isShiftKeyDown()) {
+            if (player.getPose() != Pose.CROUCHING && canCrouchAt(player, player.getY())) {
+                player.setPose(Pose.CROUCHING);
+            }
+            return;
+        }
+        if (state != null && state.owner == player && state.wasDuck) {
+            // A stand-up is pending. Keep the crouch pose until the movement tick has room to stand.
+            if (player.getPose() != Pose.CROUCHING && canCrouchAt(player, player.getY())) {
+                player.setPose(Pose.CROUCHING);
+            }
+        } else if (player.getPose() == Pose.CROUCHING) {
+            // Vanilla falls back to CROUCHING when the player touches a wall. Stand up when there is room.
+            if (canStandAt(player, player.getY())) {
+                player.setPose(Pose.STANDING);
+            }
+        } else if (player.getPose() == Pose.SWIMMING) {
+            if (canStandAt(player, player.getY())) {
+                player.setPose(Pose.STANDING);
+            } else if (canCrouchAt(player, player.getY())) {
+                player.setPose(Pose.CROUCHING);
+            }
         }
     }
 
@@ -199,17 +228,17 @@ public final class HL1Movement {
         if (usesHL1(player) && duck && player.getPose() != Pose.CROUCHING) {
             player.setPose(Pose.CROUCHING);
         }
-        if (usesHL1(player) && !duck && player.getPose() == Pose.CROUCHING) {
-            player.setPose(Pose.STANDING);
-        }
         if (!onLadder) {
             if (!s.wasDuck && duck) {
                 snapUpForCrouch(player, s);
-            } else if (s.wasDuck && !duck) {
+            } else if (!duck && (s.wasDuck || player.getPose() == Pose.CROUCHING)) {
+                // Only stand up when the standing hitbox fits. Otherwise stay crouched.
                 snapDownAfterCrouch(player, s);
             }
         }
-        s.wasDuck = duck;
+        // With no room to stand, the player stays crouched and keeps the crouch speed.
+        boolean crouched = duck || player.getPose() == Pose.CROUCHING;
+        s.wasDuck = crouched;
 
         boolean effectiveJump = jumpHeld;
 
@@ -231,7 +260,7 @@ public final class HL1Movement {
         float yawDelta = Mth.wrapDegrees(yawNow - s.prevYaw);
         for (int i = 0; i < SUBSTEPS; i++) {
             float yawStep = s.prevYaw + yawDelta * ((i + 1) / (float) SUBSTEPS);
-            simulateStep(player, s, STEP_DT, inLeft, inForward, effectiveJump, duck, walkKey, yawStep);
+            simulateStep(player, s, STEP_DT, inLeft, inForward, effectiveJump, crouched, walkKey, yawStep);
         }
         // GoldSrc V_CalcRoll: roll the view by the sideways speed, capped at cl_rollspeed.
         double yawRad = Math.toRadians(yawNow);
@@ -274,33 +303,52 @@ public final class HL1Movement {
         }
     }
 
-    private static void snapDownAfterCrouch(Player player, State s) {
-        if (!s.onGround || !player.onGround()) {
-            double currentY = player.getY();
-            double targetY = currentY - CROUCH_LIFT;
-            EntityDimensions dimensions = player.getDimensions(Pose.STANDING);
-            AABB target = dimensions.makeBoundingBox(player.getX(), targetY, player.getZ());
-            if (player.level().noCollision(player, target)) {
-                player.setPos(player.getX(), targetY, player.getZ());
-            } else {
-                // PM_UnDuck floor trace: stand on the highest floor inside the drop.
-                double floorY = findFloorBelow(player, targetY, currentY);
-                if (!Double.isNaN(floorY)) {
-                    AABB floorBox = dimensions.makeBoundingBox(player.getX(), floorY, player.getZ());
-                    if (player.level().noCollision(player, floorBox)) {
-                        player.setPos(player.getX(), floorY, player.getZ());
-                    }
-                }
-            }
-            // PM_CategorizePosition: feet on the ground and not moving up.
-            if (s.vy <= 0.0D && hasNormalGround(player, s, GROUND_PROBE)) {
-                s.midGround = true;
-                s.onGround = true;
-                s.vy = 0.0D;
-                player.setOnGround(true);
+    private static boolean snapDownAfterCrouch(Player player, State s) {
+        double currentY = player.getY();
+        double targetY = currentY - CROUCH_LIFT;
+        boolean placed = false;
+        if (canStandAt(player, targetY)) {
+            player.setPos(player.getX(), targetY, player.getZ());
+            placed = true;
+        } else {
+            // PM_UnDuck floor trace: stand on the highest floor inside the drop.
+            double floorY = findFloorBelow(player, targetY, currentY);
+            if (!Double.isNaN(floorY) && canStandAt(player, floorY)) {
+                player.setPos(player.getX(), floorY, player.getZ());
+                placed = true;
             }
         }
+        if (!placed) {
+            // No room to stand here: stay in the crouch pose so the hitbox cannot clip into the roof.
+            player.setPose(Pose.CROUCHING);
+            return false;
+        }
+        player.setPose(Pose.STANDING);
+        // PM_CategorizePosition: feet on the ground and not moving up.
+        if (s.vy <= 0.0D && hasNormalGround(player, s, GROUND_PROBE)) {
+            s.midGround = true;
+            s.onGround = true;
+            s.vy = 0.0D;
+            player.setOnGround(true);
+        }
         s.crouchLifted = false;
+        return true;
+    }
+
+    /** True when a hitbox of the given pose fits with the player's feet at the given height. */
+    private static boolean fitsAt(Player player, Pose pose, double y) {
+        EntityDimensions dimensions = player.getDimensions(pose);
+        // Same small shrink as the vanilla canEnterPose test, so touching a wall still counts as room.
+        AABB box = dimensions.makeBoundingBox(player.getX(), y, player.getZ()).deflate(1.0E-7D);
+        return player.level().noCollision(player, box);
+    }
+
+    private static boolean canStandAt(Player player, double y) {
+        return fitsAt(player, Pose.STANDING, y);
+    }
+
+    private static boolean canCrouchAt(Player player, double y) {
+        return fitsAt(player, Pose.CROUCHING, y);
     }
 
     /** Highest block top under the player hull between minY and maxY, or NaN if none. */
@@ -899,7 +947,13 @@ public final class HL1Movement {
 
         Level level = player.level();
         AABB box = player.getBoundingBox();
+        double stepHeight = Math.max(player.maxUpStep(), BLOCK_STEP_HEIGHT);
+        boolean canStep = allowStep && (s.onGround || stepInAir);
         AABB sweep = box.expandTowards(dx, dy, dz).inflate(0.01D);
+        if (canStep) {
+            // Include blocks above the head so a step up can never move the hitbox into a ceiling.
+            sweep = sweep.expandTowards(0.0D, stepHeight, 0.0D);
+        }
 
         int minX = Mth.floor(sweep.minX);
         int maxX = Mth.floor(sweep.maxX);
@@ -930,8 +984,7 @@ public final class HL1Movement {
             }
         }
 
-        double stepHeight = Math.max(player.maxUpStep(), BLOCK_STEP_HEIGHT);
-        MoveResult result = collideMove(box, dx, dy, dz, boxes, allowStep && (s.onGround || stepInAir), stepHeight);
+        MoveResult result = collideMove(box, dx, dy, dz, boxes, canStep, stepHeight);
 
         player.setPos(player.getX() + result.dx, player.getY() + result.dy, player.getZ() + result.dz);
         player.horizontalCollision = Math.abs(result.dx - dx) > 1.0E-7D || Math.abs(result.dz - dz) > 1.0E-7D;

@@ -33,6 +33,17 @@ public final class NetworkHandler {
             HL1StatePacket message = HL1StatePacket.decode(buf);
             server.execute(() -> ServerHL1.handle(player, message.active(), message.fallDamage()));
         });
+
+        ServerPlayNetworking.registerGlobalReceiver(FirePacket.ID, (server, player, handler, buf, responseSender) -> {
+            FirePacket message = FirePacket.decode(buf);
+            server.execute(() -> com.hlsave.weapon.WeaponFire.fire(player, message.mode()));
+        });
+    }
+
+    public static void sendAmmo(ServerPlayer player, int arrows, int rockets) {
+        FriendlyByteBuf buf = PacketByteBufs.create();
+        AmmoPacket.encode(new AmmoPacket(arrows, rockets), buf);
+        ServerPlayNetworking.send(player, AmmoPacket.ID, buf);
     }
 
     public static void sendSlots(ServerPlayer player, List<SlotInfo> slots) {

@@ -7,6 +7,8 @@
   "mixins": [
     "MinecraftServerMixin",
     "PlayerInteractMixin",
+    "PlayerAmmoMixin",
+    "PlayerExplosionMixin",
     "EatMixin",
     "FoodDataMixin",
     "FoodMixin"
@@ -16,7 +18,8 @@
     "LivingEntityMixin",
     "LocalPlayerMixin",
     "MinecraftMixin",
-    "PlayerMixin"
+    "PlayerMixin",
+    "WeaponClientMixin"
   ],
   "injectors": {
     "defaultRequire": 1

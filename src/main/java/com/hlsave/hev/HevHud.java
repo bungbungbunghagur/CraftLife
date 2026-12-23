@@ -511,8 +511,8 @@ public class HevHud {
                      int armorPct = Math.max(0, getScaledArmorValue(player));
                      ItemStack mainHand = player.getMainHandItem();
                      boolean showAmmo = HevSettings.hudAmmoEnabled && isAmmoWeapon(mainHand);
-                     int loaded = showAmmo ? mainHand.getCount() : 0;
-                     int reserve = showAmmo ? calculateTotalAmmo(player, mainHand.getItem()) : 0;
+                     int loaded = showAmmo ? com.hlsave.weapon.WeaponClient.getArrows() : 0;
+                     int reserve = showAmmo ? com.hlsave.weapon.WeaponClient.MAX_ARROWS : 0;
                      String lStr = Integer.toString(Math.max(0, loaded));
                      String rStr = Integer.toString(Math.max(0, reserve));
                      boolean showO2 = player.isUnderWater() || player.getAirSupply() < player.getMaxAirSupply();

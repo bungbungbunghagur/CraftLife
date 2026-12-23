@@ -16,8 +16,10 @@ public final class NetworkHandler {
         PayloadTypeRegistry.playC2S().register(ActionPacket.TYPE, ActionPacket.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(UseModePacket.TYPE, UseModePacket.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(HL1StatePacket.TYPE, HL1StatePacket.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(FirePacket.TYPE, FirePacket.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(SlotsPacket.TYPE, SlotsPacket.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(NotifyPacket.TYPE, NotifyPacket.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(AmmoPacket.TYPE, AmmoPacket.STREAM_CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(ActionPacket.TYPE, (message, context) -> {
             ServerPlayer player = context.player();
@@ -38,6 +40,15 @@ public final class NetworkHandler {
             ServerPlayer player = context.player();
             context.server().execute(() -> ServerHL1.handle(player, message.active(), message.fallDamage()));
         });
+
+        ServerPlayNetworking.registerGlobalReceiver(FirePacket.TYPE, (message, context) -> {
+            ServerPlayer player = context.player();
+            context.server().execute(() -> com.hlsave.weapon.WeaponFire.fire(player, message.mode()));
+        });
+    }
+
+    public static void sendAmmo(ServerPlayer player, int arrows, int rockets) {
+        ServerPlayNetworking.send(player, new AmmoPacket(arrows, rockets));
     }
 
     public static void sendSlots(ServerPlayer player, List<SlotInfo> slots) {

@@ -52,6 +52,26 @@ public final class NetworkHandler {
                 .decoder(HL1StatePacket::decode)
                 .consumerMainThread(HL1StatePacket::handle)
                 .add();
+
+        CHANNEL.messageBuilder(FirePacket.class, 5, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(FirePacket::encode)
+                .decoder(FirePacket::decode)
+                .consumerMainThread(FirePacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(AmmoPacket.class, 6, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(AmmoPacket::encode)
+                .decoder(AmmoPacket::decode)
+                .consumerMainThread(AmmoPacket::handle)
+                .add();
+    }
+
+    public static void sendFire(int mode) {
+        CHANNEL.sendToServer(new FirePacket(mode));
+    }
+
+    public static void sendAmmo(ServerPlayer player, int arrows, int rockets) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new AmmoPacket(arrows, rockets));
     }
 
     public static void sendUseMode(int mode) {

@@ -47,6 +47,10 @@ public class HLDeathScreen extends Screen {
         if (lastSent == 0L || now - lastSent >= RESEND_MS) {
             lastSent = now;
             HLActions.send(Action.RESPAWN_LAST, "");
+            if (this.minecraft != null && this.minecraft.player != null) {
+                // Do the normal Minecraft respawn so the server updates its player and the connection.
+                this.minecraft.player.respawn();
+            }
         }
     }
 }

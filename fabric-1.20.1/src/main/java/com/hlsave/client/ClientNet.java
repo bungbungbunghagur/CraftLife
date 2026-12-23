@@ -2,6 +2,8 @@ package com.hlsave.client;
 
 import com.hlsave.data.Action;
 import com.hlsave.net.ActionPacket;
+import com.hlsave.net.AmmoPacket;
+import com.hlsave.net.FirePacket;
 import com.hlsave.net.HL1StatePacket;
 import com.hlsave.net.NotifyPacket;
 import com.hlsave.net.SlotsPacket;
@@ -21,6 +23,16 @@ public final class ClientNet {
             NotifyPacket message = NotifyPacket.decode(buf);
             client.execute(() -> ClientPacketHandler.onNotify(message.message(), message.error()));
         });
+        ClientPlayNetworking.registerGlobalReceiver(AmmoPacket.ID, (client, handler, buf, responseSender) -> {
+            AmmoPacket message = AmmoPacket.decode(buf);
+            client.execute(() -> com.hlsave.weapon.WeaponClient.setAmmo(message.arrows(), message.rockets()));
+        });
+    }
+
+    public static void sendFire(int mode) {
+        FriendlyByteBuf buf = PacketByteBufs.create();
+        FirePacket.encode(new FirePacket(mode), buf);
+        ClientPlayNetworking.send(FirePacket.ID, buf);
     }
 
     public static void sendUseMode(int mode) {

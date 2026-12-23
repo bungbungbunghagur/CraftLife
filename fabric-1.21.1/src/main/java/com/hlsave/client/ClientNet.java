@@ -2,6 +2,8 @@ package com.hlsave.client;
 
 import com.hlsave.data.Action;
 import com.hlsave.net.ActionPacket;
+import com.hlsave.net.AmmoPacket;
+import com.hlsave.net.FirePacket;
 import com.hlsave.net.HL1StatePacket;
 import com.hlsave.net.NotifyPacket;
 import com.hlsave.net.SlotsPacket;
@@ -20,6 +22,14 @@ public final class ClientNet {
             Minecraft minecraft = Minecraft.getInstance();
             minecraft.execute(() -> ClientPacketHandler.onNotify(message.message(), message.error()));
         });
+        ClientPlayNetworking.registerGlobalReceiver(AmmoPacket.TYPE, (message, context) -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            minecraft.execute(() -> com.hlsave.weapon.WeaponClient.setAmmo(message.arrows(), message.rockets()));
+        });
+    }
+
+    public static void sendFire(int mode) {
+        ClientPlayNetworking.send(new FirePacket(mode));
     }
 
     public static void sendUseMode(int mode) {

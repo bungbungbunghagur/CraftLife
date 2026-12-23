@@ -20,6 +20,16 @@ public final class NetworkHandler {
         registrar.playToClient(NotifyPacket.TYPE, NotifyPacket.STREAM_CODEC, NotifyPacket::handle);
         registrar.playToServer(UseModePacket.TYPE, UseModePacket.STREAM_CODEC, UseModePacket::handle);
         registrar.playToServer(HL1StatePacket.TYPE, HL1StatePacket.STREAM_CODEC, HL1StatePacket::handle);
+        registrar.playToServer(FirePacket.TYPE, FirePacket.STREAM_CODEC, FirePacket::handle);
+        registrar.playToClient(AmmoPacket.TYPE, AmmoPacket.STREAM_CODEC, AmmoPacket::handle);
+    }
+
+    public static void sendFire(int mode) {
+        PacketDistributor.sendToServer(new FirePacket(mode));
+    }
+
+    public static void sendAmmo(ServerPlayer player, int arrows, int rockets) {
+        PacketDistributor.sendToPlayer(player, new AmmoPacket(arrows, rockets));
     }
 
     public static void sendUseMode(int mode) {

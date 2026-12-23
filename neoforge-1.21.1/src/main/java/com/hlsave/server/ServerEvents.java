@@ -70,6 +70,12 @@ public final class ServerEvents {
         WorldSnapshot.tick(running);
         Set<UUID> respawnLoaded = HLSaveService.tickPendingRespawnLoads(running);
         runPendingAutosaves(running, tick, respawnLoaded);
+        for (ServerPlayer player : running.getPlayerList().getPlayers()) {
+            if (player != null) {
+                com.hlsave.weapon.WeaponAmmo.tickPlayer(player);
+                com.hlsave.weapon.ExplosionPhysics.tickPlayer(player);
+            }
+        }
     }
 
     private static void runPendingAutosaves(MinecraftServer running, int tick, Set<UUID> skip) {
@@ -162,6 +168,7 @@ public final class ServerEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             HLSaveService.removeServerSaves(player);
             queueInitialAutosave(player);
+            com.hlsave.weapon.WeaponAmmo.sync(player, true);
         }
     }
 
@@ -173,6 +180,9 @@ public final class ServerEvents {
             PENDING_AUTOSAVE.remove(id);
             ServerUseModes.clear(player);
             ServerHL1.clear(player);
+            com.hlsave.weapon.WeaponAmmo.onLogout(player);
+            com.hlsave.weapon.ExplosionPhysics.onLogout(player);
+            com.hlsave.weapon.WeaponFire.onLogout(player);
             HLSaveService.onLogout(player);
         }
     }

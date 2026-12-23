@@ -72,13 +72,11 @@ public final class HLSaveService {
     }
 
     /**
-     * Half-Life death: respawn the player, then load the newest save. A quick save is used
-     * when it is newer than the last autosave, otherwise the autosave is loaded.
+     * Half-Life death: the client asks for the newest save and does the normal respawn.
+     * This queues the newest save; it is loaded on a later tick, after the respawn.
+     * A quick save is used when it is newer than the last autosave, otherwise the autosave is loaded.
      */
     public static Result respawnAtLatestSave(ServerPlayer player) {
-        if (!player.isDeadOrDying()) {
-            return Result.ok(null);
-        }
         SaveIndex index = index(player);
         SlotInfo quick = index.byId(ID_QUICK);
         SlotInfo auto = index.byId(ID_AUTO);
@@ -101,9 +99,8 @@ public final class HLSaveService {
         if (server == null) {
             return Result.fail("No server");
         }
-        ServerPlayer respawned = server.getPlayerList().respawn(player, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
-        if (respawned != null && id != null) {
-            // Wait until the player has respawned, then load the save on a later tick.
+        if (id != null) {
+            // The client does the normal respawn. Load the save on a later tick, after that respawn.
             PENDING_RESPAWN_LOAD.put(player.getUUID(), new PendingRespawnLoad(id, label, server.getTickCount() + 1));
         }
         return Result.ok(null);
@@ -149,8 +146,16 @@ public final class HLSaveService {
                 PENDING_RESPAWN_LOAD.remove(playerId);
                 continue;
             }
-            if (player.isDeadOrDying()) {
+            if (player.isDeadOrDying() || player.isRemoved() || !player.isAlive()) {
+                // The normal respawn can take a tick or two. Drop an old request that never respawned.
+                if (tick > pending.readyTick() + 20) {
+                    PENDING_RESPAWN_LOAD.remove(playerId);
+                }
                 continue;
+            }
+            // 1.21.1 creates the new player on the connection itself, so this is only a guard.
+            if (player.connection != null && player.connection.player != player) {
+                player.connection.player = player;
             }
             PENDING_RESPAWN_LOAD.remove(playerId);
             Result result;

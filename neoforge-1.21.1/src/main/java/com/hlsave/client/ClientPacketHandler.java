@@ -30,6 +30,10 @@ public final class ClientPacketHandler {
         minecraft.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.35F, error ? 0.6F : 1.4F);
     }
 
+    public static void onAmmo(int arrows, int rockets) {
+        com.hlsave.weapon.WeaponClient.setAmmo(arrows, rockets);
+    }
+
     private ClientPacketHandler() {
     }
 }

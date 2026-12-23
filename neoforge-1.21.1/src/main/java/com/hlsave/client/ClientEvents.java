@@ -36,6 +36,7 @@ public final class ClientEvents {
         if (minecraft.player == null) {
             HL1Movement.reset();
             HLFlashlight.reset();
+            com.hlsave.weapon.WeaponClient.reset();
             return;
         }
         HevEvents.tick(minecraft);
@@ -51,6 +52,7 @@ public final class ClientEvents {
             minecraft.setScreen(null);
         }
         HLFlashlight.tick(minecraft);
+        com.hlsave.weapon.WeaponClient.tick(minecraft);
         while (HLKeys.QUICKSAVE.consumeClick()) {
             NetworkHandler.sendAction(Action.QUICKSAVE, "");
         }
